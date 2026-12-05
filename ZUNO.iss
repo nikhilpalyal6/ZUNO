@@ -1,6 +1,6 @@
 
 #define MyAppName "ZUNO"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.1.0"
 #define MyAppExeName "ZUNO.exe"
 
 [Setup]
@@ -12,7 +12,7 @@ DefaultGroupName=ZUNO
 UninstallDisplayIcon={app}\{#MyAppExeName}
 SetupIconFile=src\SmartShift.App\Assets\ZUNO.ico
 OutputDir=artifacts\installer
-OutputBaseFilename=ZUNO-Setup-1.0.0
+OutputBaseFilename=ZUNO-Setup-1.1.0
 ArchitecturesAllowed=x64
 ArchitecturesInstallIn64BitMode=x64
 PrivilegesRequired=admin
