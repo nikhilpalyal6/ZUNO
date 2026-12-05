@@ -76,6 +76,7 @@ public sealed class ImageFileProcessor : IFileProcessor
                 ActionIds.ConvertToWebp => SKEncodedImageFormat.Webp,
                 ActionIds.ConvertToPng => SKEncodedImageFormat.Png,
                 ActionIds.ConvertToJpeg => SKEncodedImageFormat.Jpeg,
+                ActionIds.ResizeImage => ResolveResizeOutputFormat(request, decoded.SourceFormat),
                 _ => decoded.SourceFormat
             };
             var suffix = ActionId switch
@@ -267,12 +268,33 @@ public sealed class ImageFileProcessor : IFileProcessor
             return int.Parse(request.Options["quality"]!);
         }
 
+        if (request.ActionId == ActionIds.ResizeImage)
+        {
+            if (request.Options["quality"] is string rqStr && int.TryParse(rqStr, out var rq))
+            {
+                return Math.Clamp(rq, 1, 100);
+            }
+            return 95;
+        }
+
         if (request.ActionId == ActionIds.ConvertToPng && request.Options["quality"] is string qStr && int.TryParse(qStr, out var q))
         {
             return q;
         }
 
         return 80;
+    }
+
+    private static SKEncodedImageFormat ResolveResizeOutputFormat(ProcessingRequest request, SKEncodedImageFormat fallback)
+    {
+        var raw = request.Options["outputFormat"]?.Trim().ToLowerInvariant();
+        return raw switch
+        {
+            "png" => SKEncodedImageFormat.Png,
+            "jpeg" or "jpg" => SKEncodedImageFormat.Jpeg,
+            "webp" => SKEncodedImageFormat.Webp,
+            _ => fallback
+        };
     }
 
     private static (int Width, int Height) ResolveResize(ProcessingRequest request, int sourceWidth, int sourceHeight)

@@ -44,8 +44,8 @@ public sealed class DocxPdfProcessor : IFileProcessor
                 baseName += ".pdf";
             }
 
-            var preferWord = request.Options.Values.TryGetValue("preferWord", out var pw) &&
-                             (string.Equals(pw, "true", StringComparison.OrdinalIgnoreCase) || string.Equals(pw, "1", StringComparison.OrdinalIgnoreCase));
+            var preferWord = !request.Options.Values.TryGetValue("preferWord", out var pw) ||
+                             (!string.Equals(pw, "false", StringComparison.OrdinalIgnoreCase) && !string.Equals(pw, "0", StringComparison.OrdinalIgnoreCase));
 
             var options = new DocxPdfConversionOptions(PreferLocalWordEngine: preferWord);
             var finalPath = _allocator.Allocate(request.Input.Path, baseName);

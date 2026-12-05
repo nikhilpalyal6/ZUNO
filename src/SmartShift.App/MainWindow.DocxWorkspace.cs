@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -5,6 +6,7 @@ using System.Windows.Media;
 using SmartShift.App.Ui;
 using SmartShift.Core.Actions;
 using SmartShift.Core.Classification;
+using SmartShift.Core.History;
 using SmartShift.Core.IO;
 using SmartShift.Processing;
 using SmartShift.Processing.Documents;
@@ -28,9 +30,12 @@ public partial class MainWindow : Window
         DocxHeaderFileName.Text = Path.GetFileName(file.Path);
         DocxHeaderFileSize.Text = FileSizeFormatter.Format(file.LengthBytes);
         DocxHeaderStatus.Text = "Reading document structure…";
-        DocxPdfOutputNameBox.Text = $"{Path.GetFileNameWithoutExtension(file.Path)}.pdf";
-        DocxPptxOutputNameBox.Text = $"{Path.GetFileNameWithoutExtension(file.Path)}.pptx";
-        DocxCompressOutputNameBox.Text = $"{Path.GetFileNameWithoutExtension(file.Path)}_compressed.docx";
+        var baseName = Path.GetFileNameWithoutExtension(file.Path);
+        DocxPdfOutputNameBox.Text = $"{baseName}.pdf";
+        DocxPptxOutputNameBox.Text = $"{baseName}.pptx";
+        DocxTxtOutputNameBox.Text = $"{baseName}.txt";
+        DocxHtmlOutputNameBox.Text = $"{baseName}.html";
+        DocxCompressOutputNameBox.Text = $"{baseName}_compressed.docx";
         DocxResultCard.Visibility = Visibility.Collapsed;
 
         // Populate info panel
@@ -86,6 +91,8 @@ public partial class MainWindow : Window
 
     private void DocxTabPdf_Click(object sender, RoutedEventArgs e) => SelectDocxTab("pdf");
     private void DocxTabPptx_Click(object sender, RoutedEventArgs e) => SelectDocxTab("pptx");
+    private void DocxTabTxt_Click(object sender, RoutedEventArgs e) => SelectDocxTab("txt");
+    private void DocxTabHtml_Click(object sender, RoutedEventArgs e) => SelectDocxTab("html");
     private void DocxTabCompress_Click(object sender, RoutedEventArgs e) => SelectDocxTab("compress");
     private void DocxTabPresentation_Click(object sender, RoutedEventArgs e)
     {
@@ -96,6 +103,8 @@ public partial class MainWindow : Window
     }
     private void DocxTabInfo_Click(object sender, RoutedEventArgs e) => SelectDocxTab("info");
 
+    private void DocxOpenRadial_Click(object sender, RoutedEventArgs e) => SwitchDocxToRadialWorkspace();
+
     private void SelectDocxTab(string tab)
     {
         _selectedDocxTab = tab;
@@ -103,6 +112,8 @@ public partial class MainWindow : Window
         // Reset button styles
         SetTabActive(DocxTabPdfBtn, tab == "pdf");
         SetTabActive(DocxTabPptxBtn, tab == "pptx");
+        SetTabActive(DocxTabTxtBtn, tab == "txt");
+        SetTabActive(DocxTabHtmlBtn, tab == "html");
         SetTabActive(DocxTabCompressBtn, tab == "compress");
         SetTabActive(DocxTabPresentationBtn, tab == "presentation");
         SetTabActive(DocxTabInfoBtn, tab == "info");
@@ -113,6 +124,8 @@ public partial class MainWindow : Window
 
         DocxPdfSettingsPanel.Visibility = tab == "pdf" ? Visibility.Visible : Visibility.Collapsed;
         DocxPptxSettingsPanel.Visibility = tab == "pptx" ? Visibility.Visible : Visibility.Collapsed;
+        DocxTxtSettingsPanel.Visibility = tab == "txt" ? Visibility.Visible : Visibility.Collapsed;
+        DocxHtmlSettingsPanel.Visibility = tab == "html" ? Visibility.Visible : Visibility.Collapsed;
         DocxCompressSettingsPanel.Visibility = tab == "compress" ? Visibility.Visible : Visibility.Collapsed;
         DocxInfoSettingsPanel.Visibility = tab == "info" ? Visibility.Visible : Visibility.Collapsed;
 
@@ -121,6 +134,8 @@ public partial class MainWindow : Window
         {
             "pdf" => "Convert to PDF",
             "pptx" => "Convert to PowerPoint",
+            "txt" => "Convert to Plain Text",
+            "html" => "Convert to HTML5",
             "compress" => "Compress Document",
             _ => "Run Operation"
         };
@@ -150,11 +165,34 @@ public partial class MainWindow : Window
         DocxResultCard.Visibility = Visibility.Collapsed;
         DocxRunActionBtn.IsEnabled = false;
 
+        var startedAt = DateTimeOffset.UtcNow;
+        var sw = Stopwatch.StartNew();
+
         var progress = new Progress<ProcessingProgress>(p =>
         {
             DocxProgressBar.Value = p.Percent;
             DocxProgressText.Text = p.Message;
         });
+
+        string actionId = _selectedDocxTab switch
+        {
+            "pdf" => ActionIds.ConvertDocxToPdf,
+            "pptx" => ActionIds.ConvertDocxToPptx,
+            "txt" => ActionIds.ConvertDocxToTxt,
+            "html" => ActionIds.ConvertDocxToHtml,
+            "compress" => ActionIds.CompressDocx,
+            _ => ActionIds.ConvertDocxToPdf
+        };
+
+        string actionName = _selectedDocxTab switch
+        {
+            "pdf" => "Convert Word to PDF",
+            "pptx" => "Convert Word to PowerPoint",
+            "txt" => "Convert Word to Plain Text",
+            "html" => "Convert Word to HTML5",
+            "compress" => "Compress Word Document",
+            _ => "Word Document Operation"
+        };
 
         try
         {
@@ -172,18 +210,22 @@ public partial class MainWindow : Window
                 }
 
                 var finalPath = App.Services.Outputs.Allocate(sourcePath, desiredName);
-                var preferWord = DocxPreferWordAppBox.IsChecked == true;
+                var preferWord = DocxPreferWordAppBox.IsChecked != false;
 
                 var options = new DocxPdfConversionOptions(PreferLocalWordEngine: preferWord);
-                var generated = await Task.Run(
-                    () => DocxToPdfConverter.Convert(sourcePath, finalPath, options, progress, _docxActionCts.Token),
+                var result = await Task.Run(
+                    () => DocxToPdfConverter.ConvertWithReport(sourcePath, finalPath, options, progress, _docxActionCts.Token),
                     _docxActionCts.Token).ConfigureAwait(true);
 
-                _lastDocxOutputPath = generated;
-                DocxResultTitle.Text = "PDF Conversion Completed";
-                DocxResultDetail.Text = $"Generated PDF ({FileSizeFormatter.Format(new FileInfo(generated).Length)}) at: {Path.GetFileName(generated)}";
-                DocxResultCard.Visibility = Visibility.Visible;
-                ShowBanner($"DOCX converted to PDF: {Path.GetFileName(generated)}", error: false);
+                ShowDocxOutputSuccess(
+                    sourcePath,
+                    result.OutputPath,
+                    actionId,
+                    actionName,
+                    "PDF Conversion Completed",
+                    $"{result.SummaryNote} ({FileSizeFormatter.Format(new FileInfo(result.OutputPath).Length)})",
+                    startedAt,
+                    sw.Elapsed);
             }
             else if (_selectedDocxTab == "pptx")
             {
@@ -218,11 +260,72 @@ public partial class MainWindow : Window
                     progress,
                     _docxActionCts.Token).ConfigureAwait(true);
 
-                _lastDocxOutputPath = generated;
-                DocxResultTitle.Text = "PowerPoint Conversion Completed";
-                DocxResultDetail.Text = $"Generated editable PPTX ({FileSizeFormatter.Format(new FileInfo(generated).Length)}) at: {Path.GetFileName(generated)}";
-                DocxResultCard.Visibility = Visibility.Visible;
-                ShowBanner($"DOCX converted to PPTX: {Path.GetFileName(generated)}", error: false);
+                ShowDocxOutputSuccess(
+                    sourcePath,
+                    generated,
+                    actionId,
+                    actionName,
+                    "PowerPoint Conversion Completed",
+                    $"Generated editable PPTX ({FileSizeFormatter.Format(new FileInfo(generated).Length)}) at: {Path.GetFileName(generated)}",
+                    startedAt,
+                    sw.Elapsed);
+            }
+            else if (_selectedDocxTab == "txt")
+            {
+                var desiredName = !string.IsNullOrWhiteSpace(DocxTxtOutputNameBox.Text)
+                    ? DocxTxtOutputNameBox.Text.Trim()
+                    : $"{Path.GetFileNameWithoutExtension(sourcePath)}.txt";
+
+                if (!desiredName.EndsWith(".txt", StringComparison.OrdinalIgnoreCase))
+                {
+                    desiredName += ".txt";
+                }
+
+                var finalPath = App.Services.Outputs.Allocate(sourcePath, desiredName);
+                var textResult = await App.Services.OfficeConversion.ExtractDocxTextAsync(
+                    sourcePath,
+                    finalPath,
+                    progress,
+                    _docxActionCts.Token).ConfigureAwait(true);
+
+                ShowDocxOutputSuccess(
+                    sourcePath,
+                    textResult.OutputPath,
+                    actionId,
+                    actionName,
+                    "Plain Text Extraction Completed",
+                    $"{textResult.SummaryNote} ({FileSizeFormatter.Format(new FileInfo(textResult.OutputPath).Length)})",
+                    startedAt,
+                    sw.Elapsed);
+            }
+            else if (_selectedDocxTab == "html")
+            {
+                var desiredName = !string.IsNullOrWhiteSpace(DocxHtmlOutputNameBox.Text)
+                    ? DocxHtmlOutputNameBox.Text.Trim()
+                    : $"{Path.GetFileNameWithoutExtension(sourcePath)}.html";
+
+                if (!desiredName.EndsWith(".html", StringComparison.OrdinalIgnoreCase) &&
+                    !desiredName.EndsWith(".htm", StringComparison.OrdinalIgnoreCase))
+                {
+                    desiredName += ".html";
+                }
+
+                var finalPath = App.Services.Outputs.Allocate(sourcePath, desiredName);
+                var htmlResult = await App.Services.OfficeConversion.ConvertDocxToHtmlAsync(
+                    sourcePath,
+                    finalPath,
+                    progress,
+                    _docxActionCts.Token).ConfigureAwait(true);
+
+                ShowDocxOutputSuccess(
+                    sourcePath,
+                    htmlResult.OutputPath,
+                    actionId,
+                    actionName,
+                    "HTML5 Conversion Completed",
+                    $"{htmlResult.SummaryNote} ({FileSizeFormatter.Format(new FileInfo(htmlResult.OutputPath).Length)})",
+                    startedAt,
+                    sw.Elapsed);
             }
             else if (_selectedDocxTab == "compress")
             {
@@ -240,19 +343,58 @@ public partial class MainWindow : Window
                     () => DocxCompressor.Compress(sourcePath, finalPath, progress, _docxActionCts.Token),
                     _docxActionCts.Token).ConfigureAwait(true);
 
-                _lastDocxOutputPath = report.OutputPath;
-                DocxResultTitle.Text = report.IsReduction ? "Document Compression Succeeded" : "Document Compression Completed";
-                DocxResultDetail.Text = report.SummaryMessage;
-                DocxResultCard.Visibility = Visibility.Visible;
-                ShowBanner(report.SummaryMessage, error: !report.IsReduction && report.BytesSaved < 0);
+                ShowDocxOutputSuccess(
+                    sourcePath,
+                    report.OutputPath,
+                    actionId,
+                    actionName,
+                    report.IsReduction ? "Document Compression Succeeded" : "Document Compression Completed",
+                    report.SummaryMessage,
+                    startedAt,
+                    sw.Elapsed,
+                    bannerWarning: !report.IsReduction && report.BytesSaved < 0);
             }
         }
         catch (OperationCanceledException)
         {
+            sw.Stop();
+            App.Services.HistoryStore.Record(new OperationRecord(
+                Id: Guid.NewGuid().ToString("N"),
+                ActionId: actionId,
+                ActionName: actionName,
+                Category: OperationCategory.Document,
+                InputPaths: [sourcePath],
+                OutputPaths: [],
+                StartedAtUtc: startedAt,
+                CompletedAtUtc: DateTimeOffset.UtcNow,
+                Duration: sw.Elapsed,
+                Status: OperationStatus.Cancelled,
+                Options: new Dictionary<string, string>(),
+                PresetName: null,
+                FailureReason: "Cancelled by user.",
+                RetryOfOperationId: null));
+
             ShowBanner("Document operation was cancelled. Original file was not changed.", error: false);
         }
         catch (Exception ex)
         {
+            sw.Stop();
+            App.Services.HistoryStore.Record(new OperationRecord(
+                Id: Guid.NewGuid().ToString("N"),
+                ActionId: actionId,
+                ActionName: actionName,
+                Category: OperationCategory.Document,
+                InputPaths: [sourcePath],
+                OutputPaths: [],
+                StartedAtUtc: startedAt,
+                CompletedAtUtc: DateTimeOffset.UtcNow,
+                Duration: sw.Elapsed,
+                Status: OperationStatus.Failed,
+                Options: new Dictionary<string, string>(),
+                PresetName: null,
+                FailureReason: ex.Message,
+                RetryOfOperationId: null));
+
             ShowBanner($"Operation failed: {ex.Message}", error: true);
         }
         finally
@@ -263,6 +405,52 @@ public partial class MainWindow : Window
             _docxActionCts?.Dispose();
             _docxActionCts = null;
         }
+    }
+
+    private void ShowDocxOutputSuccess(
+        string sourcePath,
+        string outputPath,
+        string actionId,
+        string actionName,
+        string title,
+        string detail,
+        DateTimeOffset startedAt,
+        TimeSpan elapsed,
+        bool bannerWarning = false)
+    {
+        _lastDocxOutputPath = outputPath;
+        _lastOutputPath = outputPath;
+
+        if (File.Exists(outputPath))
+        {
+            RecentFileNameText.Text = Path.GetFileName(outputPath);
+            RecentFilePathText.Text = outputPath;
+            RecentOpenBtn.IsEnabled = true;
+            RecentFolderBtn.IsEnabled = true;
+            RevealResultButton.Visibility = Visibility.Visible;
+        }
+
+        App.Services.HistoryStore.Record(new OperationRecord(
+            Id: Guid.NewGuid().ToString("N"),
+            ActionId: actionId,
+            ActionName: actionName,
+            Category: OperationCategory.Document,
+            InputPaths: [sourcePath],
+            OutputPaths: File.Exists(outputPath) ? [outputPath] : [],
+            StartedAtUtc: startedAt,
+            CompletedAtUtc: DateTimeOffset.UtcNow,
+            Duration: elapsed,
+            Status: OperationStatus.Completed,
+            Options: new Dictionary<string, string>(),
+            PresetName: null,
+            FailureReason: null,
+            RetryOfOperationId: null));
+
+        DocxResultTitle.Text = title;
+        DocxResultDetail.Text = detail;
+        DocxResultCard.Visibility = Visibility.Visible;
+        DocxResultCard.BringIntoView();
+        ShowBanner($"{title}: {Path.GetFileName(outputPath)}", error: false, warning: bannerWarning);
     }
 
     private void DocxCancel_Click(object sender, RoutedEventArgs e)
@@ -297,6 +485,14 @@ public partial class MainWindow : Window
             {
                 ShowBanner($"Could not reveal file: {ex.Message}", error: true);
             }
+        }
+    }
+
+    private async void DocxAddResultToQueue_Click(object sender, RoutedEventArgs e)
+    {
+        if (!string.IsNullOrWhiteSpace(_lastDocxOutputPath) && File.Exists(_lastDocxOutputPath))
+        {
+            await IngestAsync([_lastDocxOutputPath]).ConfigureAwait(true);
         }
     }
 }

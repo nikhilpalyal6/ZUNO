@@ -25,14 +25,21 @@ public sealed record ViewportBounds(double OffsetX, double OffsetY, double Displ
 
 public static class ImageCoordinateMapper
 {
-    public static ViewportBounds ComputeViewport(double containerWidth, double containerHeight, int imageWidth, int imageHeight)
+    public static ViewportBounds ComputeViewport(double containerWidth, double containerHeight, int imageWidth, int imageHeight, double padding = 0.0)
     {
         if (containerWidth <= 0 || containerHeight <= 0 || imageWidth <= 0 || imageHeight <= 0)
         {
             return new ViewportBounds(0, 0, 0, 0, 1.0);
         }
 
-        var scale = Math.Min(containerWidth / imageWidth, containerHeight / imageHeight);
+        var effectivePadding = (containerWidth > padding * 2 + 40 && containerHeight > padding * 2 + 40)
+            ? Math.Max(0.0, padding)
+            : 0.0;
+
+        var availWidth = containerWidth - (2.0 * effectivePadding);
+        var availHeight = containerHeight - (2.0 * effectivePadding);
+
+        var scale = Math.Min(availWidth / imageWidth, availHeight / imageHeight);
         var displayedWidth = imageWidth * scale;
         var displayedHeight = imageHeight * scale;
         var offsetX = (containerWidth - displayedWidth) / 2.0;

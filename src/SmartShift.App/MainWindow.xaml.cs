@@ -36,6 +36,7 @@ public partial class MainWindow : Window
     private bool _busy;
     private bool _sidebarExpanded;
     private bool _updatingQuality;
+    private bool _updatingResize;
     private bool _updatingPdfTarget;
     private string _pdfTargetUnit = "MB";
     private string _pdfQuality = "balanced";
@@ -319,6 +320,29 @@ public partial class MainWindow : Window
             // Populate Radial Actions
             PopulateRadialActions(_selectedFileItem.File);
         }
+    }
+
+    public void SwitchDocxToRadialWorkspace()
+    {
+        DocxWorkspaceHost.Visibility = Visibility.Collapsed;
+        SetDocxWorkspaceActive(false);
+        SmartCircleWorkspaceGrid.Visibility = Visibility.Visible;
+
+        if (_selectedFileItem is null)
+        {
+            EmptyRadialPlaceholder.Visibility = Visibility.Visible;
+            RadialMenuCanvas.Visibility = Visibility.Collapsed;
+            if (CenterFileHeaderBar is not null) CenterFileHeaderBar.Visibility = Visibility.Collapsed;
+            NoActionPlaceholder.Visibility = Visibility.Visible;
+            ActionConfigPanel.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        EmptyRadialPlaceholder.Visibility = Visibility.Collapsed;
+        RadialMenuCanvas.Visibility = Visibility.Visible;
+        if (CenterFileHeaderBar is not null) CenterFileHeaderBar.Visibility = Visibility.Visible;
+        LoadCenterPreview(_selectedFileItem.File);
+        PopulateRadialActions(_selectedFileItem.File);
     }
 
     private void SetDocxWorkspaceActive(bool active)
@@ -927,8 +951,8 @@ public partial class MainWindow : Window
     private void UpdateResizeHeightState()
     {
         var keepAspect = ResizeKeepAspectCheck.IsChecked == true;
-        ResizeHeightBox.IsEnabled = !keepAspect;
-        ResizeHeightBox.Opacity = keepAspect ? 0.6 : 1.0;
+        ResizeHeightBox.IsEnabled = true;
+        ResizeHeightBox.Opacity = 1.0;
         if (keepAspect)
         {
             RecalculateProportionalHeight();
@@ -937,10 +961,19 @@ public partial class MainWindow : Window
 
     private void ResizeWidthBox_TextChanged(object sender, TextChangedEventArgs e)
     {
-        if (!_isInitialized || ResizeKeepAspectCheck is null) return;
+        if (!_isInitialized || _updatingResize || ResizeKeepAspectCheck is null) return;
         if (ResizeKeepAspectCheck.IsChecked == true)
         {
             RecalculateProportionalHeight();
+        }
+    }
+
+    private void ResizeHeightBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (!_isInitialized || _updatingResize || ResizeKeepAspectCheck is null) return;
+        if (ResizeKeepAspectCheck.IsChecked == true)
+        {
+            RecalculateProportionalWidth();
         }
     }
 
@@ -953,38 +986,90 @@ public partial class MainWindow : Window
             file.PixelHeight is int srcH && srcH > 0)
         {
             int h = Math.Max(1, (int)Math.Round(w * (srcH / (double)srcW)));
+            _updatingResize = true;
             ResizeHeightBox.Text = h.ToString();
+            _updatingResize = false;
+        }
+    }
+
+    private void RecalculateProportionalWidth()
+    {
+        if (_selectedFileItem is null) return;
+        var file = _selectedFileItem.File;
+        if (int.TryParse(ResizeHeightBox.Text, out int h) && h > 0 &&
+            file.PixelWidth is int srcW && srcW > 0 &&
+            file.PixelHeight is int srcH && srcH > 0)
+        {
+            int w = Math.Max(1, (int)Math.Round(h * (srcW / (double)srcH)));
+            _updatingResize = true;
+            ResizeWidthBox.Text = w.ToString();
+            _updatingResize = false;
+        }
+    }
+
+    private void ResizeQualitySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (ResizeQualityValueText is not null)
+        {
+            ResizeQualityValueText.Text = $"{(int)Math.Round(e.NewValue)}%";
         }
     }
 
     private void Preset25_Click(object sender, RoutedEventArgs e) => ApplyResizePreset(0.25);
     private void Preset50_Click(object sender, RoutedEventArgs e) => ApplyResizePreset(0.5);
     private void Preset75_Click(object sender, RoutedEventArgs e) => ApplyResizePreset(0.75);
+    private void Preset150_Click(object sender, RoutedEventArgs e) => ApplyResizePreset(1.5);
+    private void Preset200_Click(object sender, RoutedEventArgs e) => ApplyResizePreset(2.0);
 
     private void ApplyResizePreset(double scale)
     {
-        if (_selectedFileItem?.File.PixelWidth is int srcW && srcW > 0)
+        if (_selectedFileItem?.File.PixelWidth is int srcW && srcW > 0 &&
+            _selectedFileItem.File.PixelHeight is int srcH && srcH > 0)
         {
-            int w = Math.Max(1, (int)Math.Round(srcW * scale));
+            int w = Math.Clamp((int)Math.Round(srcW * scale), 1, ImageSafetyLimits.MaxDimension);
+            int h = Math.Clamp((int)Math.Round(srcH * scale), 1, ImageSafetyLimits.MaxDimension);
+            _updatingResize = true;
             ResizeWidthBox.Text = w.ToString();
+            ResizeHeightBox.Text = h.ToString();
+            _updatingResize = false;
         }
     }
 
-    private void Preset1080p_Click(object sender, RoutedEventArgs e)
-    {
-        ResizeWidthBox.Text = "1920";
-        if (ResizeKeepAspectCheck.IsChecked != true)
-        {
-            ResizeHeightBox.Text = "1080";
-        }
-    }
+    private void Preset720p_Click(object sender, RoutedEventArgs e) => ApplyResizeResolutionPreset(1280, 720);
+    private void Preset1080p_Click(object sender, RoutedEventArgs e) => ApplyResizeResolutionPreset(1920, 1080);
+    private void Preset2K_Click(object sender, RoutedEventArgs e) => ApplyResizeResolutionPreset(2560, 1440);
+    private void Preset4K_Click(object sender, RoutedEventArgs e) => ApplyResizeResolutionPreset(3840, 2160);
+    private void Preset8K_Click(object sender, RoutedEventArgs e) => ApplyResizeResolutionPreset(7680, 4320);
 
-    private void Preset720p_Click(object sender, RoutedEventArgs e)
+    private void ApplyResizeResolutionPreset(int landscapeWidth, int landscapeHeight)
     {
-        ResizeWidthBox.Text = "1280";
-        if (ResizeKeepAspectCheck.IsChecked != true)
+        bool keepAspect = ResizeKeepAspectCheck.IsChecked == true;
+        if (keepAspect && _selectedFileItem?.File.PixelWidth is int srcW && srcW > 0 &&
+            _selectedFileItem.File.PixelHeight is int srcH && srcH > 0)
         {
-            ResizeHeightBox.Text = "720";
+            int w, h;
+            if (srcW >= srcH)
+            {
+                w = landscapeWidth;
+                h = Math.Max(1, (int)Math.Round(landscapeWidth * (srcH / (double)srcW)));
+            }
+            else
+            {
+                h = landscapeWidth;
+                w = Math.Max(1, (int)Math.Round(landscapeWidth * (srcW / (double)srcH)));
+            }
+
+            _updatingResize = true;
+            ResizeWidthBox.Text = w.ToString();
+            ResizeHeightBox.Text = h.ToString();
+            _updatingResize = false;
+        }
+        else
+        {
+            _updatingResize = true;
+            ResizeWidthBox.Text = landscapeWidth.ToString();
+            ResizeHeightBox.Text = landscapeHeight.ToString();
+            _updatingResize = false;
         }
     }
 
@@ -1731,6 +1816,14 @@ public partial class MainWindow : Window
                 values["width"] = ResizeWidthBox.Text;
                 values["height"] = ResizeHeightBox.Text;
                 values["keepAspect"] = (ResizeKeepAspectCheck.IsChecked == true).ToString();
+                if (ResizeQualitySlider is not null)
+                {
+                    values["quality"] = ((int)Math.Round(ResizeQualitySlider.Value)).ToString();
+                }
+                if (ResizeOutputFormatBox?.SelectedItem is ComboBoxItem { Tag: string fmtTag })
+                {
+                    values["outputFormat"] = fmtTag;
+                }
                 break;
 
             case ActionIds.CompressPdf:
@@ -1752,6 +1845,7 @@ public partial class MainWindow : Window
 
             case ActionIds.ConvertPdfToDocx:
                 values["pageRange"] = string.IsNullOrWhiteSpace(PdfDocxRangeBox?.Text) ? "all" : PdfDocxRangeBox.Text.Trim();
+                values["preferWord"] = (PdfDocxPreferWordAppBox?.IsChecked != false).ToString();
                 break;
 
             case ActionIds.ConvertPdfToPptx:
@@ -1955,7 +2049,7 @@ public partial class MainWindow : Window
     private void RefreshQueueChrome()
     {
         var count = _files.Count;
-        var supported = _files.Count(f => f.File.IsSupportedCategory);
+        var supported = _files.Count(f => f.File.IsSupported);
 
         QueueCountText.Text = $"{count} file{(count == 1 ? "" : "s")}";
         if (NavQueueBadgeText is not null)
@@ -2356,8 +2450,7 @@ public partial class MainWindow : Window
 
         if (DocxWorkspaceHost.Visibility == Visibility.Visible)
         {
-            DocxWorkspaceHost.Visibility = Visibility.Collapsed;
-            SetDocxWorkspaceActive(false);
+            SwitchDocxToRadialWorkspace();
             return true;
         }
 
@@ -2957,7 +3050,26 @@ public partial class MainWindow : Window
 
         try
         {
-            var result = await Task.Run(() => _imageEditSession.Save(App.Services.Outputs, App.Services.Outputs.RootDirectory));
+            SKEncodedImageFormat? exportFormat = null;
+            if (EditorExportFormatBox?.SelectedItem is ComboBoxItem { Tag: string fmtTag })
+            {
+                exportFormat = fmtTag switch
+                {
+                    "png" => SKEncodedImageFormat.Png,
+                    "jpeg" => SKEncodedImageFormat.Jpeg,
+                    "webp" => SKEncodedImageFormat.Webp,
+                    _ => null
+                };
+            }
+            int exportQuality = EditorExportQualitySlider is not null
+                ? (int)Math.Round(EditorExportQualitySlider.Value)
+                : 95;
+
+            var result = await Task.Run(() => _imageEditSession.Save(
+                App.Services.Outputs,
+                App.Services.Outputs.RootDirectory,
+                exportFormat,
+                exportQuality));
             sw.Stop();
             EditorProcessingOverlay.Visibility = Visibility.Collapsed;
 
@@ -3035,7 +3147,12 @@ public partial class MainWindow : Window
         bmp.Freeze();
         EditorPreviewImage.Source = bmp;
 
-        _editorViewport = ImageCoordinateMapper.ComputeViewport(EditorViewportCanvas.ActualWidth, EditorViewportCanvas.ActualHeight, w, h);
+        _editorViewport = ImageCoordinateMapper.ComputeViewport(
+            EditorViewportCanvas.ActualWidth,
+            EditorViewportCanvas.ActualHeight,
+            w,
+            h,
+            padding: 28.0);
         Canvas.SetLeft(EditorPreviewImage, _editorViewport.OffsetX);
         Canvas.SetTop(EditorPreviewImage, _editorViewport.OffsetY);
         EditorPreviewImage.Width = _editorViewport.DisplayedWidth;
@@ -3089,20 +3206,22 @@ public partial class MainWindow : Window
         CropMaskRight.Width = Math.Max(0, EditorViewportCanvas.ActualWidth - (cx + cw));
         CropMaskRight.Height = Math.Max(0, ch);
 
-        PositionHandle(HandleTopLeft, cx - 5, cy - 5);
-        PositionHandle(HandleTop, cx + (cw / 2) - 5, cy - 5);
-        PositionHandle(HandleTopRight, cx + cw - 5, cy - 5);
-        PositionHandle(HandleRight, cx + cw - 5, cy + (ch / 2) - 5);
-        PositionHandle(HandleBottomRight, cx + cw - 5, cy + ch - 5);
-        PositionHandle(HandleBottom, cx + (cw / 2) - 5, cy + ch - 5);
-        PositionHandle(HandleBottomLeft, cx - 5, cy + ch - 5);
-        PositionHandle(HandleLeft, cx - 5, cy + (ch / 2) - 5);
+        PositionHandle(HandleTopLeft, cx - 6, cy - 6);
+        PositionHandle(HandleTop, cx + (cw / 2) - 6, cy - 6);
+        PositionHandle(HandleTopRight, cx + cw - 6, cy - 6);
+        PositionHandle(HandleRight, cx + cw - 6, cy + (ch / 2) - 6);
+        PositionHandle(HandleBottomRight, cx + cw - 6, cy + ch - 6);
+        PositionHandle(HandleBottom, cx + (cw / 2) - 6, cy + ch - 6);
+        PositionHandle(HandleBottomLeft, cx - 6, cy + ch - 6);
+        PositionHandle(HandleLeft, cx - 6, cy + (ch / 2) - 6);
 
         CropBadgeText.Text = $"{_cropPixelRect.Width} × {_cropPixelRect.Height} px";
         EditorCropDimensionsText.Text = $"{_cropPixelRect.Width} × {_cropPixelRect.Height} px";
 
-        var badgeX = Math.Clamp(cx + (cw / 2) - 55, 8, Math.Max(8, EditorViewportCanvas.ActualWidth - 120));
-        var badgeY = (cy + ch + 8 + 26 <= EditorViewportCanvas.ActualHeight) ? cy + ch + 8 : Math.Max(8, cy - 30);
+        var badgeX = Math.Clamp(cx + (cw / 2) - 55, 8, Math.Max(8, EditorViewportCanvas.ActualWidth - 130));
+        var badgeY = (cy + ch + 10 + 24 <= EditorViewportCanvas.ActualHeight)
+            ? cy + ch + 10
+            : (cy >= 32 ? cy - 28 : 8);
         Canvas.SetLeft(CropDimensionsBadge, badgeX);
         Canvas.SetTop(CropDimensionsBadge, badgeY);
     }
@@ -3434,39 +3553,61 @@ public partial class MainWindow : Window
     private void EditorPreset25_Click(object sender, RoutedEventArgs e) => ApplyEditorScalePreset(0.25);
     private void EditorPreset50_Click(object sender, RoutedEventArgs e) => ApplyEditorScalePreset(0.50);
     private void EditorPreset75_Click(object sender, RoutedEventArgs e) => ApplyEditorScalePreset(0.75);
+    private void EditorPreset150_Click(object sender, RoutedEventArgs e) => ApplyEditorScalePreset(1.50);
+    private void EditorPreset200_Click(object sender, RoutedEventArgs e) => ApplyEditorScalePreset(2.00);
 
     private void ApplyEditorScalePreset(double scale)
     {
         if (_imageEditSession is null) return;
-        int w = Math.Max(1, (int)Math.Round(_imageEditSession.CurrentWidth * scale));
-        int h = Math.Max(1, (int)Math.Round(_imageEditSession.CurrentHeight * scale));
+        int w = Math.Clamp((int)Math.Round(_imageEditSession.CurrentWidth * scale), 1, ImageSafetyLimits.MaxDimension);
+        int h = Math.Clamp((int)Math.Round(_imageEditSession.CurrentHeight * scale), 1, ImageSafetyLimits.MaxDimension);
         _updatingEditorResize = true;
         EditorResizeWidthBox.Text = w.ToString();
         EditorResizeHeightBox.Text = h.ToString();
         _updatingEditorResize = false;
     }
 
-    private void EditorPreset720_Click(object sender, RoutedEventArgs e) => ApplyEditorLongestEdgePreset(720);
-    private void EditorPreset1080_Click(object sender, RoutedEventArgs e) => ApplyEditorLongestEdgePreset(1080);
+    private void EditorPreset720_Click(object sender, RoutedEventArgs e) => ApplyEditorLongestEdgePreset(720, 1280);
+    private void EditorPreset1080_Click(object sender, RoutedEventArgs e) => ApplyEditorLongestEdgePreset(1080, 1920);
+    private void EditorPreset2K_Click(object sender, RoutedEventArgs e) => ApplyEditorLongestEdgePreset(1440, 2560);
+    private void EditorPreset4K_Click(object sender, RoutedEventArgs e) => ApplyEditorLongestEdgePreset(2160, 3840);
+    private void EditorPreset4KCinema_Click(object sender, RoutedEventArgs e) => ApplyEditorLongestEdgePreset(2160, 4096);
+    private void EditorPreset8K_Click(object sender, RoutedEventArgs e) => ApplyEditorLongestEdgePreset(4320, 7680);
 
-    private void ApplyEditorLongestEdgePreset(int targetLength)
+    private void ApplyEditorLongestEdgePreset(int shortSideTarget, int longSideTarget)
     {
         if (_imageEditSession is null) return;
         int w, h;
-        if (_imageEditSession.CurrentWidth >= _imageEditSession.CurrentHeight)
+        if (EditorResizeLockAspectCheck.IsChecked == true)
         {
-            w = targetLength;
-            h = Math.Max(1, (int)Math.Round(targetLength * (_imageEditSession.CurrentHeight / (double)_imageEditSession.CurrentWidth)));
+            if (_imageEditSession.CurrentWidth >= _imageEditSession.CurrentHeight)
+            {
+                w = longSideTarget;
+                h = Math.Max(1, (int)Math.Round(longSideTarget * (_imageEditSession.CurrentHeight / (double)_imageEditSession.CurrentWidth)));
+            }
+            else
+            {
+                h = longSideTarget;
+                w = Math.Max(1, (int)Math.Round(longSideTarget * (_imageEditSession.CurrentWidth / (double)_imageEditSession.CurrentHeight)));
+            }
         }
         else
         {
-            h = targetLength;
-            w = Math.Max(1, (int)Math.Round(targetLength * (_imageEditSession.CurrentWidth / (double)_imageEditSession.CurrentHeight)));
+            w = longSideTarget;
+            h = shortSideTarget;
         }
         _updatingEditorResize = true;
         EditorResizeWidthBox.Text = w.ToString();
         EditorResizeHeightBox.Text = h.ToString();
         _updatingEditorResize = false;
+    }
+
+    private void EditorExportQualitySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (EditorExportQualityText is not null)
+        {
+            EditorExportQualityText.Text = $"{(int)Math.Round(e.NewValue)}%";
+        }
     }
 
     private void EditorApplyResize_Click(object sender, RoutedEventArgs e)
@@ -3748,8 +3889,17 @@ public partial class MainWindow : Window
     {
         if (sender is Button { Tag: string tag })
         {
-            BatchResizeWidthBox.Text = tag;
-            BatchResizeHeightBox.Text = tag;
+            var parts = tag.Split('x', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (parts.Length == 2)
+            {
+                BatchResizeWidthBox.Text = parts[0];
+                BatchResizeHeightBox.Text = parts[1];
+            }
+            else
+            {
+                BatchResizeWidthBox.Text = tag;
+                BatchResizeHeightBox.Text = tag;
+            }
         }
     }
 

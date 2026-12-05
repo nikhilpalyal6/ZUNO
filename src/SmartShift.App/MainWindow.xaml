@@ -414,7 +414,7 @@
                                                         <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" />
 
                                                         <!-- Vector fallback icon when no thumbnail -->
-                                                        <Path Data="{Binding CategoryIconKey, Converter={x:Null}}"
+                                                        <Path Data="{Binding CategoryIconKey, Converter={StaticResource ResourceKeyToGeometryConverter}}"
                                                               Fill="{Binding FormatTagBrush}"
                                                               Width="18" Height="18" Stretch="Uniform"
                                                               HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -949,13 +949,45 @@
                                             </Border>
                                             <TextBlock Text="Choose an operation" FontWeight="SemiBold" FontSize="13" Margin="0,0,0,10" />
 
-                                            <WrapPanel Margin="0,0,0,14">
+                                            <WrapPanel Margin="0,0,0,12">
                                                 <Button x:Name="DocxTabPdfBtn" Style="{StaticResource PrimaryButton}" Content="Convert to PDF" Padding="10,6" Margin="0,0,6,6" Click="DocxTabPdf_Click" />
                                                 <Button x:Name="DocxTabPptxBtn" Style="{StaticResource SecondaryButton}" Content="Convert to PPTX" Padding="10,6" Margin="0,0,6,6" Click="DocxTabPptx_Click" />
+                                                <Button x:Name="DocxTabTxtBtn" Style="{StaticResource SecondaryButton}" Content="Convert to TXT" Padding="10,6" Margin="0,0,6,6" Click="DocxTabTxt_Click" />
+                                                <Button x:Name="DocxTabHtmlBtn" Style="{StaticResource SecondaryButton}" Content="Convert to HTML" Padding="10,6" Margin="0,0,6,6" Click="DocxTabHtml_Click" />
                                                 <Button x:Name="DocxTabCompressBtn" Style="{StaticResource SecondaryButton}" Content="Compress DOCX" Padding="10,6" Margin="0,0,6,6" Click="DocxTabCompress_Click" />
                                                 <Button x:Name="DocxTabPresentationBtn" Style="{StaticResource SecondaryButton}" Content="Presentation Studio" Padding="10,6" Margin="0,0,6,6" Click="DocxTabPresentation_Click" />
                                                 <Button x:Name="DocxTabInfoBtn" Style="{StaticResource SecondaryButton}" Content="Details" Padding="10,6" Margin="0,0,6,6" Click="DocxTabInfo_Click" />
+                                                <Button x:Name="DocxOpenRadialBtn" Style="{StaticResource GhostButton}" Content="Radial Menu" Padding="10,6" Margin="0,0,6,6" Click="DocxOpenRadial_Click" ToolTip="Switch to standard radial action wheel for this Word file" />
                                             </WrapPanel>
+
+                                            <!-- Progress Indicator -->
+                                            <StackPanel x:Name="DocxProgressHost" Visibility="Collapsed" Margin="0,0,0,12">
+                                                <ProgressBar x:Name="DocxProgressBar" Height="4" Margin="0,0,0,6" IsIndeterminate="True" />
+                                                <DockPanel>
+                                                    <Button x:Name="DocxCancelBtn" DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="Cancel" Padding="6,2" Click="DocxCancel_Click" />
+                                                    <TextBlock x:Name="DocxProgressText" Text="Processing document…" Style="{StaticResource MutedText}" FontSize="11" />
+                                                </DockPanel>
+                                            </StackPanel>
+
+                                            <!-- Result Card (Pinned above options so always visible) -->
+                                            <Border x:Name="DocxResultCard" Background="{DynamicResource OkBgBrush}" BorderBrush="{DynamicResource OkBrush}"
+                                                    BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,12" Visibility="Collapsed">
+                                                <StackPanel>
+                                                    <TextBlock x:Name="DocxResultTitle" Text="Operation Succeeded" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource OkBrush}" Margin="0,0,0,4" />
+                                                    <TextBlock x:Name="DocxResultDetail" Text="Result details here." Style="{StaticResource MutedText}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10" />
+                                                    <WrapPanel>
+                                                        <Button Style="{StaticResource PrimaryButton}" Padding="10,5" Margin="0,0,6,6" Click="DocxOpenResult_Click">
+                                                            <TextBlock Text="Open File" FontSize="11" FontWeight="SemiBold" />
+                                                        </Button>
+                                                        <Button Style="{StaticResource SecondaryButton}" Padding="10,5" Margin="0,0,6,6" Click="DocxRevealResult_Click">
+                                                            <TextBlock Text="Reveal in Explorer" FontSize="11" />
+                                                        </Button>
+                                                        <Button Style="{StaticResource SecondaryButton}" Padding="10,5" Margin="0,0,6,6" Click="DocxAddResultToQueue_Click" ToolTip="Load the converted output file into ZUNO queue">
+                                                            <TextBlock Text="Open in ZUNO" FontSize="11" />
+                                                        </Button>
+                                                    </WrapPanel>
+                                                </StackPanel>
+                                            </Border>
 
                                             <!-- Panel: PDF Settings -->
                                             <StackPanel x:Name="DocxPdfSettingsPanel" Visibility="Visible">
@@ -966,14 +998,14 @@
                                                         BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,10">
                                                     <StackPanel>
                                                         <TextBlock Text="Structure Preservation Guarantee" FontWeight="SemiBold" FontSize="11" Margin="0,0,0,4" />
-                                                        <TextBlock Text="• Headings and body typography preserved" Style="{StaticResource MutedText}" FontSize="10.5" Margin="0,0,0,2" />
-                                                        <TextBlock Text="• Tables rendered with borders and cells" Style="{StaticResource MutedText}" FontSize="10.5" Margin="0,0,0,2" />
-                                                        <TextBlock Text="• Embedded images extracted and embedded" Style="{StaticResource MutedText}" FontSize="10.5" Margin="0,0,0,2" />
-                                                        <TextBlock Text="• Multi-page pagination and margins applied" Style="{StaticResource MutedText}" FontSize="10.5" />
+                                                        <TextBlock Text="• Exact fonts, colors, alignment, and spacing preserved" Style="{StaticResource MutedText}" FontSize="10.5" Margin="0,0,0,2" />
+                                                        <TextBlock Text="• Tables rendered with column widths, shading, and borders" Style="{StaticResource MutedText}" FontSize="10.5" Margin="0,0,0,2" />
+                                                        <TextBlock Text="• Embedded images extracted at original aspect ratio" Style="{StaticResource MutedText}" FontSize="10.5" Margin="0,0,0,2" />
+                                                        <TextBlock Text="• Uses local Microsoft Word engine automatically when installed" Style="{StaticResource MutedText}" FontSize="10.5" />
                                                     </StackPanel>
                                                 </Border>
 
-                                                <CheckBox x:Name="DocxPreferWordAppBox" Content="Prefer Microsoft Word local engine if installed" Margin="0,0,0,12"
+                                                <CheckBox x:Name="DocxPreferWordAppBox" Content="Prefer Microsoft Word local engine if installed" IsChecked="True" Margin="0,0,0,12"
                                                           Foreground="{DynamicResource TextBrush}" FontSize="11" ToolTip="Uses local Microsoft Word to generate exact 1:1 PDF layout" />
 
                                                 <TextBlock Text="Output File Name" FontWeight="SemiBold" FontSize="11.5" Margin="0,0,0,4" />
@@ -1003,6 +1035,22 @@
 
                                                 <TextBlock Text="Output File Name" FontWeight="SemiBold" FontSize="11.5" Margin="0,0,0,4" />
                                                 <TextBox x:Name="DocxPptxOutputNameBox" Margin="0,0,0,14" />
+                                            </StackPanel>
+
+                                            <!-- Panel: TXT Settings -->
+                                            <StackPanel x:Name="DocxTxtSettingsPanel" Visibility="Collapsed">
+                                                <TextBlock Text="Plain Text Extraction" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,4" />
+                                                <TextBlock Text="Extracts document paragraphs, headings, and tables into clean UTF-8 plain text." Style="{StaticResource MutedText}" FontSize="11" Margin="0,0,0,10" TextWrapping="Wrap" />
+                                                <TextBlock Text="Output File Name" FontWeight="SemiBold" FontSize="11.5" Margin="0,0,0,4" />
+                                                <TextBox x:Name="DocxTxtOutputNameBox" Margin="0,0,0,14" />
+                                            </StackPanel>
+
+                                            <!-- Panel: HTML Settings -->
+                                            <StackPanel x:Name="DocxHtmlSettingsPanel" Visibility="Collapsed">
+                                                <TextBlock Text="HTML5 Export Options" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,4" />
+                                                <TextBlock Text="Converts the Word document into a self-contained HTML5 page with styling and embedded images." Style="{StaticResource MutedText}" FontSize="11" Margin="0,0,0,10" TextWrapping="Wrap" />
+                                                <TextBlock Text="Output File Name" FontWeight="SemiBold" FontSize="11.5" Margin="0,0,0,4" />
+                                                <TextBox x:Name="DocxHtmlOutputNameBox" Margin="0,0,0,14" />
                                             </StackPanel>
 
                                             <!-- Panel: Compress Settings -->
@@ -1044,32 +1092,6 @@
                                             <Button x:Name="DocxRunActionBtn" Style="{StaticResource PrimaryButton}" Padding="14,10" Margin="0,4,0,14" Click="DocxRunAction_Click" HorizontalAlignment="Stretch">
                                                 <TextBlock x:Name="DocxRunActionBtnText" Text="Convert to PDF" FontSize="12.5" FontWeight="Bold" HorizontalAlignment="Center" />
                                             </Button>
-
-                                            <!-- Progress Indicator -->
-                                            <StackPanel x:Name="DocxProgressHost" Visibility="Collapsed" Margin="0,0,0,12">
-                                                <ProgressBar x:Name="DocxProgressBar" Height="4" Margin="0,0,0,6" IsIndeterminate="True" />
-                                                <DockPanel>
-                                                    <Button x:Name="DocxCancelBtn" DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="Cancel" Padding="6,2" Click="DocxCancel_Click" />
-                                                    <TextBlock x:Name="DocxProgressText" Text="Processing document…" Style="{StaticResource MutedText}" FontSize="11" />
-                                                </DockPanel>
-                                            </StackPanel>
-
-                                            <!-- Result Card -->
-                                            <Border x:Name="DocxResultCard" Background="{DynamicResource OkBgBrush}" BorderBrush="{DynamicResource OkBrush}"
-                                                    BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,12" Visibility="Collapsed">
-                                                <StackPanel>
-                                                    <TextBlock x:Name="DocxResultTitle" Text="Operation Succeeded" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource OkBrush}" Margin="0,0,0,4" />
-                                                    <TextBlock x:Name="DocxResultDetail" Text="Result details here." Style="{StaticResource MutedText}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,10" />
-                                                    <StackPanel Orientation="Horizontal">
-                                                        <Button Style="{StaticResource PrimaryButton}" Padding="10,5" Margin="0,0,6,0" Click="DocxOpenResult_Click">
-                                                            <TextBlock Text="Open File" FontSize="11" FontWeight="SemiBold" />
-                                                        </Button>
-                                                        <Button Style="{StaticResource SecondaryButton}" Padding="10,5" Click="DocxRevealResult_Click">
-                                                            <TextBlock Text="Reveal in Explorer" FontSize="11" />
-                                                        </Button>
-                                                    </StackPanel>
-                                                </StackPanel>
-                                            </Border>
                                         </StackPanel>
                                     </ScrollViewer>
                                 </Border>
@@ -1497,18 +1519,18 @@
                                         <Grid Margin="0,0,0,10">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="14" />
+                                                <ColumnDefinition Width="20" />
                                                 <ColumnDefinition Width="*" />
                                             </Grid.ColumnDefinitions>
                                             <StackPanel Grid.Column="0">
                                                 <TextBlock Text="Width (px)" Style="{StaticResource MutedText}" FontSize="11" Margin="0,0,0,3" />
                                                 <TextBox x:Name="ResizeWidthBox" Text="1920" TextChanged="ResizeWidthBox_TextChanged" />
                                             </StackPanel>
-                                            <TextBlock Grid.Column="1" Text="Ã—" Foreground="{DynamicResource MutedBrush}"
-                                                       VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,8" />
+                                            <TextBlock Grid.Column="1" Text="&#x00D7;" Foreground="{DynamicResource MutedBrush}"
+                                                       VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,8" FontSize="13" />
                                             <StackPanel Grid.Column="2">
                                                 <TextBlock Text="Height (px)" Style="{StaticResource MutedText}" FontSize="11" Margin="0,0,0,3" />
-                                                <TextBox x:Name="ResizeHeightBox" Text="1080" />
+                                                <TextBox x:Name="ResizeHeightBox" Text="1080" TextChanged="ResizeHeightBox_TextChanged" />
                                             </StackPanel>
                                         </Grid>
 
@@ -1516,19 +1538,49 @@
                                                   Checked="ResizeKeepAspectCheck_Changed" Unchecked="ResizeKeepAspectCheck_Changed" Margin="0,0,0,10" />
 
                                         <!-- Quick Resize Presets -->
-                                        <TextBlock Text="Quick Presets" Style="{StaticResource MutedText}" FontSize="11" Margin="0,0,0,4" />
+                                        <TextBlock Text="Scale &amp; High-Resolution Presets" Style="{StaticResource MutedText}" FontSize="11" Margin="0,0,0,4" />
                                         <WrapPanel Margin="0,0,0,10">
-                                            <Button Style="{StaticResource SecondaryButton}" Content="25%" Padding="8,4" Margin="0,0,6,4" Click="Preset25_Click" />
-                                            <Button Style="{StaticResource SecondaryButton}" Content="50%" Padding="8,4" Margin="0,0,6,4" Click="Preset50_Click" />
-                                            <Button Style="{StaticResource SecondaryButton}" Content="75%" Padding="8,4" Margin="0,0,6,4" Click="Preset75_Click" />
-                                            <Button Style="{StaticResource SecondaryButton}" Content="1080p" Padding="8,4" Margin="0,0,6,4" Click="Preset1080p_Click" />
-                                            <Button Style="{StaticResource SecondaryButton}" Content="720p" Padding="8,4" Margin="0,0,6,4" Click="Preset720p_Click" />
+                                            <Button Style="{StaticResource SecondaryButton}" Content="25%" Padding="8,4" Margin="0,0,5,4" Click="Preset25_Click" />
+                                            <Button Style="{StaticResource SecondaryButton}" Content="50%" Padding="8,4" Margin="0,0,5,4" Click="Preset50_Click" />
+                                            <Button Style="{StaticResource SecondaryButton}" Content="75%" Padding="8,4" Margin="0,0,5,4" Click="Preset75_Click" />
+                                            <Button Style="{StaticResource SecondaryButton}" Content="150%" Padding="8,4" Margin="0,0,5,4" Click="Preset150_Click" ToolTip="Upscale 1.5x" />
+                                            <Button Style="{StaticResource SecondaryButton}" Content="200%" Padding="8,4" Margin="0,0,5,4" Click="Preset200_Click" ToolTip="Upscale 2x" />
+                                            <Button Style="{StaticResource SecondaryButton}" Content="720p" Padding="8,4" Margin="0,0,5,4" Click="Preset720p_Click" ToolTip="Scale longest edge to 1280px (HD)" />
+                                            <Button Style="{StaticResource SecondaryButton}" Content="1080p" Padding="8,4" Margin="0,0,5,4" Click="Preset1080p_Click" ToolTip="Scale longest edge to 1920px (Full HD)" />
+                                            <Button Style="{StaticResource SecondaryButton}" Content="2K" Padding="8,4" Margin="0,0,5,4" Click="Preset2K_Click" ToolTip="Scale longest edge to 2560px (2K QHD)" />
+                                            <Button Style="{StaticResource SecondaryButton}" Content="4K" Padding="8,4" Margin="0,0,5,4" Click="Preset4K_Click" ToolTip="Scale longest edge to 3840px (4K UHD)" />
+                                            <Button Style="{StaticResource SecondaryButton}" Content="8K" Padding="8,4" Margin="0,0,5,4" Click="Preset8K_Click" ToolTip="Scale longest edge to 7680px (8K UHD)" />
                                         </WrapPanel>
+
+                                        <!-- Output Format & Quality -->
+                                        <Grid Margin="0,0,0,10">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="8" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0">
+                                                <TextBlock Text="Output Format" Style="{StaticResource MutedText}" FontSize="11" Margin="0,0,0,3" />
+                                                <ComboBox x:Name="ResizeOutputFormatBox" SelectedIndex="0" FontSize="11.5">
+                                                    <ComboBoxItem Content="Original Format" Tag="original" />
+                                                    <ComboBoxItem Content="PNG (Lossless)" Tag="png" />
+                                                    <ComboBoxItem Content="JPEG (High Quality)" Tag="jpeg" />
+                                                    <ComboBoxItem Content="WebP (Modern)" Tag="webp" />
+                                                </ComboBox>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2" Width="92">
+                                                <DockPanel Margin="0,0,0,3">
+                                                    <TextBlock Text="Quality" Style="{StaticResource MutedText}" FontSize="11" />
+                                                    <TextBlock x:Name="ResizeQualityValueText" Text="95%" FontSize="11" FontWeight="SemiBold" DockPanel.Dock="Right" HorizontalAlignment="Right" Foreground="{DynamicResource AccentBrush}" />
+                                                </DockPanel>
+                                                <Slider x:Name="ResizeQualitySlider" Minimum="50" Maximum="100" Value="95" VerticalAlignment="Center" Margin="0,4,0,0" ValueChanged="ResizeQualitySlider_ValueChanged" />
+                                            </StackPanel>
+                                        </Grid>
 
                                         <Border Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource BorderBrush}"
                                                 BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,10">
-                                            <TextBlock Text="Max dimension 8,192 px per side (40 MP max). Uses Mitchell cubic resampling for high-fidelity scaling."
-                                                       Style="{StaticResource MutedText}" FontSize="11" />
+                                            <TextBlock Text="Max dimension 8,192 px per side (67 MP max). Uses Mitchell cubic resampling for crisp high-resolution scaling."
+                                                       Style="{StaticResource MutedText}" FontSize="11" TextWrapping="Wrap" />
                                         </Border>
 
                                         <Button x:Name="OpenEditorFromResizeBtn" Style="{StaticResource SecondaryButton}" Click="OpenEditorFromResize_Click" Padding="12,7" HorizontalAlignment="Stretch">
@@ -1755,6 +1807,10 @@
                                         <TextBox x:Name="PdfDocxRangeBox" Text="all" TextChanged="PdfDocxRangeBox_TextChanged" Margin="0,0,0,4" />
                                         <TextBlock x:Name="PdfDocxRangeHint" Style="{StaticResource MutedText}" FontSize="11" Margin="0,0,0,10"
                                                    Text="Specify 'all', a single page (e.g. 1), or ranges (e.g. 1-5, 8)." />
+
+                                        <CheckBox x:Name="PdfDocxPreferWordAppBox" Content="Prefer Microsoft Word PDF reflow if installed" IsChecked="True" Margin="0,0,0,10"
+                                                  Foreground="{DynamicResource TextBrush}" FontSize="11"
+                                                  ToolTip="Uses local Microsoft Word PDF-reflow engine when available for maximum layout fidelity" />
 
                                         <!-- Conversion Fidelity & Limitation Notice Card -->
                                         <Border Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource BorderBrush}"
@@ -2011,66 +2067,76 @@
                             <!-- Top Toolbar -->
                             <Border Grid.Row="0" Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource BorderBrush}"
                                     BorderThickness="0,0,0,1" Padding="14,10">
-                                <DockPanel LastChildFill="True">
-                                    <!-- Close / Cancel Editor Button -->
-                                    <Button DockPanel.Dock="Left" Style="{StaticResource SecondaryButton}" Click="CloseImageEditor_Click"
-                                            Padding="10,6" Margin="0,0,12,0" ToolTip="Discard unapplied edits and return to workspace (Esc)">
-                                        <StackPanel Orientation="Horizontal">
-                                            <Path Data="{StaticResource IconCloseGeometry}" Fill="{DynamicResource TextBrush}" Width="11" Height="11" Stretch="Uniform" Margin="0,0,6,0" />
-                                            <TextBlock Text="Close Editor" FontWeight="SemiBold" FontSize="11.5" />
-                                        </StackPanel>
-                                    </Button>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
 
-                                    <!-- Reset All Edits Button -->
-                                    <Button DockPanel.Dock="Left" Style="{StaticResource SecondaryButton}" Click="EditorResetAll_Click"
-                                            Padding="10,6" Margin="0,0,12,0" ToolTip="Reset all edits back to original image">
-                                        <TextBlock Text="Reset All" FontWeight="SemiBold" FontSize="11.5" />
-                                    </Button>
+                                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <!-- Close / Cancel Editor Button -->
+                                        <Button Style="{StaticResource SecondaryButton}" Click="CloseImageEditor_Click"
+                                                Padding="10,6" Margin="0,0,8,0" ToolTip="Discard unapplied edits and return to workspace (Esc)">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Path Data="{StaticResource IconCloseGeometry}" Fill="{DynamicResource TextBrush}" Width="11" Height="11" Stretch="Uniform" Margin="0,0,6,0" />
+                                                <TextBlock Text="Close Editor" FontWeight="SemiBold" FontSize="11.5" />
+                                            </StackPanel>
+                                        </Button>
+
+                                        <!-- Reset All Edits Button -->
+                                        <Button Style="{StaticResource SecondaryButton}" Click="EditorResetAll_Click"
+                                                Padding="10,6" Margin="0,0,10,0" ToolTip="Reset all edits back to original image">
+                                            <TextBlock Text="Reset All" FontWeight="SemiBold" FontSize="11.5" />
+                                        </Button>
+                                    </StackPanel>
+
+                                    <!-- Status / File info & Dimensions badges -->
+                                    <DockPanel Grid.Column="1" VerticalAlignment="Center" Margin="4,0,10,0" LastChildFill="True">
+                                        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Path Data="{StaticResource IconCropGeometry}" Fill="{DynamicResource AccentBrush}" Width="13" Height="13" Stretch="Uniform" Margin="0,0,7,0" />
+                                            <TextBlock Text="Image Editor" FontWeight="Bold" FontSize="12.5" Foreground="{DynamicResource TextBrush}" Margin="0,0,10,0" />
+                                        </StackPanel>
+
+                                        <Border DockPanel.Dock="Right" Background="{DynamicResource GlassPanelBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                                                BorderThickness="1" CornerRadius="6" Padding="10,4" VerticalAlignment="Center" Margin="8,0,0,0">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="Dimensions:" Style="{StaticResource MutedText}" FontSize="11" Margin="0,0,5,0" />
+                                                <TextBlock x:Name="EditorCurrentDimensionsText" Text="1920 &#x00D7; 1080 px" FontWeight="Bold" FontSize="11" Foreground="{DynamicResource AccentBrush}" />
+                                            </StackPanel>
+                                        </Border>
+
+                                        <Border DockPanel.Dock="Right" x:Name="EditorHeaderFormatBadgeBorder" Background="{DynamicResource AccentSoftBrush}" CornerRadius="4" Padding="6,2" Margin="6,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock x:Name="EditorHeaderFormatBadge" Text="PNG" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" />
+                                        </Border>
+
+                                        <TextBlock x:Name="EditorHeaderFileNameText" Text="" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource MutedBrush}"
+                                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                    </DockPanel>
 
                                     <!-- Save / Export Result Button -->
-                                    <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Click="EditorSaveExport_Click"
-                                            Padding="16,7" Margin="10,0,0,0" ToolTip="Apply edits and save to ZUNO output directory">
+                                    <Button Grid.Column="2" Style="{StaticResource PrimaryButton}" Click="EditorSaveExport_Click"
+                                            Padding="16,7" ToolTip="Apply edits and save to ZUNO output directory">
                                         <StackPanel Orientation="Horizontal">
                                             <Path Data="{StaticResource IconCheckGeometry}" Fill="White" Width="12" Height="12" Stretch="Uniform" Margin="0,0,6,0" />
                                             <TextBlock Text="Save Image" FontWeight="Bold" FontSize="12" />
                                         </StackPanel>
                                     </Button>
-
-                                    <!-- Status / File info & Dimensions badges -->
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
-                                        <Path Data="{StaticResource IconCropGeometry}" Fill="{DynamicResource AccentBrush}" Width="13" Height="13" Stretch="Uniform" Margin="0,0,7,0" />
-                                        <TextBlock Text="Image Editor" FontWeight="Bold" FontSize="12.5" Foreground="{DynamicResource TextBrush}" Margin="0,0,10,0" />
-
-                                        <TextBlock x:Name="EditorHeaderFileNameText" Text="" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource MutedBrush}"
-                                                   MaxWidth="320" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" VerticalAlignment="Center" />
-
-                                        <Border x:Name="EditorHeaderFormatBadgeBorder" Background="{DynamicResource AccentSoftBrush}" CornerRadius="4" Padding="6,2" Margin="0,0,10,0" VerticalAlignment="Center">
-                                            <TextBlock x:Name="EditorHeaderFormatBadge" Text="PNG" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" />
-                                        </Border>
-
-                                        <Border Background="{DynamicResource GlassPanelBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                                                BorderThickness="1" CornerRadius="6" Padding="10,4" VerticalAlignment="Center">
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="Dimensions:" Style="{StaticResource MutedText}" FontSize="11" Margin="0,0,5,0" />
-                                                <TextBlock x:Name="EditorCurrentDimensionsText" Text="1920 Ã— 1080 px" FontWeight="Bold" FontSize="11" Foreground="{DynamicResource AccentBrush}" />
-                                            </StackPanel>
-                                        </Border>
-                                    </StackPanel>
-                                </DockPanel>
+                                </Grid>
                             </Border>
 
                             <!-- Main Workspace: Left Controls Sidebar + Center Crop Canvas -->
                             <Grid Grid.Row="1">
                                 <Grid.ColumnDefinitions>
-                                    <!-- Controls Sidebar: 280px wide for clean, spacious editing controls -->
-                                    <ColumnDefinition Width="280" />
+                                    <!-- Controls Sidebar: 296px wide for clean, unclipped editing controls -->
+                                    <ColumnDefinition Width="296" />
                                     <!-- Center Canvas Viewport: Expansive workspace filling all remaining room -->
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
 
                                 <!-- Left Controls Sidebar -->
                                 <Border Grid.Column="0" Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                                        BorderThickness="0,0,1,0" Padding="16,14">
+                                        BorderThickness="0,0,1,0" Padding="14,12">
                                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                                         <StackPanel>
                                             <!-- ================= CROP SECTION ================= -->
@@ -2096,7 +2162,7 @@
                                             </Border>
 
                                             <!-- Crop Action Buttons -->
-                                            <Grid Margin="0,0,0,16">
+                                            <Grid Margin="0,0,0,14">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*" />
                                                     <ColumnDefinition Width="8" />
@@ -2106,14 +2172,14 @@
                                                 <Button Grid.Column="2" x:Name="EditorResetCropSelectionBtn" Style="{StaticResource SecondaryButton}" Content="Reset Box" Padding="8,6" Click="EditorResetCropSelection_Click" FontSize="11.5" />
                                             </Grid>
 
-                                            <Separator Background="{DynamicResource BorderBrush}" Margin="0,0,0,14" />
+                                            <Separator Background="{DynamicResource BorderBrush}" Margin="0,0,0,12" />
 
                                             <!-- ================= ROTATE & FLIP SECTION ================= -->
                                             <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="4" Padding="6,2" HorizontalAlignment="Left" Margin="0,0,0,8">
                                                 <TextBlock Text="ROTATE &amp; FLIP" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" />
                                             </Border>
                                             <TextBlock Text="Orientation" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,8" />
-                                            <Grid Margin="0,0,0,16">
+                                            <Grid Margin="0,0,0,14">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*" />
                                                     <ColumnDefinition Width="6" />
@@ -2123,10 +2189,10 @@
                                                     <ColumnDefinition Width="6" />
                                                     <ColumnDefinition Width="*" />
                                                 </Grid.ColumnDefinitions>
-                                                <Button Grid.Column="0" x:Name="EditorRotateCcwBtn" Style="{StaticResource SecondaryButton}" Padding="4,7" Click="EditorRotateCcw_Click" ToolTip="Rotate 90Â° CCW">
+                                                <Button Grid.Column="0" x:Name="EditorRotateCcwBtn" Style="{StaticResource SecondaryButton}" Padding="4,7" Click="EditorRotateCcw_Click" ToolTip="Rotate 90&#x00B0; CCW">
                                                     <Path Data="{StaticResource IconRotateCcwGeometry}" Fill="{DynamicResource TextBrush}" Width="14" Height="14" Stretch="Uniform" />
                                                 </Button>
-                                                <Button Grid.Column="2" x:Name="EditorRotateCwBtn" Style="{StaticResource SecondaryButton}" Padding="4,7" Click="EditorRotateCw_Click" ToolTip="Rotate 90Â° CW">
+                                                <Button Grid.Column="2" x:Name="EditorRotateCwBtn" Style="{StaticResource SecondaryButton}" Padding="4,7" Click="EditorRotateCw_Click" ToolTip="Rotate 90&#x00B0; CW">
                                                     <Path Data="{StaticResource IconRotateCwGeometry}" Fill="{DynamicResource TextBrush}" Width="14" Height="14" Stretch="Uniform" />
                                                 </Button>
                                                 <Button Grid.Column="4" x:Name="EditorFlipHBtn" Style="{StaticResource SecondaryButton}" Padding="4,7" Click="EditorFlipH_Click" ToolTip="Flip Horizontally">
@@ -2137,7 +2203,7 @@
                                                 </Button>
                                             </Grid>
 
-                                            <Separator Background="{DynamicResource BorderBrush}" Margin="0,0,0,14" />
+                                            <Separator Background="{DynamicResource BorderBrush}" Margin="0,0,0,12" />
 
                                             <!-- ================= RESIZE SECTION ================= -->
                                             <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="4" Padding="6,2" HorizontalAlignment="Left" Margin="0,0,0,8">
@@ -2147,14 +2213,14 @@
                                             <Grid Margin="0,0,0,8">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="12" />
+                                                    <ColumnDefinition Width="20" />
                                                     <ColumnDefinition Width="*" />
                                                 </Grid.ColumnDefinitions>
                                                 <StackPanel Grid.Column="0">
                                                     <TextBlock Text="Width (px)" Style="{StaticResource MutedText}" FontSize="10.5" Margin="0,0,0,3" />
                                                     <TextBox x:Name="EditorResizeWidthBox" Text="1920" TextChanged="EditorResizeWidthBox_TextChanged" FontSize="11.5" Padding="6,4" />
                                                 </StackPanel>
-                                                <TextBlock Grid.Column="1" Text="Ã—" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,6" FontSize="12" />
+                                                <TextBlock Grid.Column="1" Text="&#x00D7;" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,6" FontSize="13" />
                                                 <StackPanel Grid.Column="2">
                                                     <TextBlock Text="Height (px)" Style="{StaticResource MutedText}" FontSize="10.5" Margin="0,0,0,3" />
                                                     <TextBox x:Name="EditorResizeHeightBox" Text="1080" TextChanged="EditorResizeHeightBox_TextChanged" FontSize="11.5" Padding="6,4" />
@@ -2165,22 +2231,46 @@
                                                       Checked="EditorResizeLockAspectCheck_Changed" Unchecked="EditorResizeLockAspectCheck_Changed"
                                                       FontSize="11.5" Margin="0,0,0,10" />
 
-                                            <TextBlock Text="Scale Presets" Style="{StaticResource MutedText}" FontSize="10.5" Margin="0,0,0,5" />
+                                            <TextBlock Text="Scale &amp; High-Resolution Presets" Style="{StaticResource MutedText}" FontSize="10.5" Margin="0,0,0,5" />
                                             <WrapPanel Margin="0,0,0,8">
                                                 <Button Style="{StaticResource SecondaryButton}" Content="25%" Padding="6,3" Margin="0,0,4,4" Click="EditorPreset25_Click" FontSize="11" />
                                                 <Button Style="{StaticResource SecondaryButton}" Content="50%" Padding="6,3" Margin="0,0,4,4" Click="EditorPreset50_Click" FontSize="11" />
                                                 <Button Style="{StaticResource SecondaryButton}" Content="75%" Padding="6,3" Margin="0,0,4,4" Click="EditorPreset75_Click" FontSize="11" />
-                                                <Button Style="{StaticResource SecondaryButton}" Content="720px" Padding="6,3" Margin="0,0,4,4" Click="EditorPreset720_Click" FontSize="11" ToolTip="Scale longest edge to 720px" />
-                                                <Button Style="{StaticResource SecondaryButton}" Content="1080px" Padding="6,3" Margin="0,0,4,4" Click="EditorPreset1080_Click" FontSize="11" ToolTip="Scale longest edge to 1080px" />
+                                                <Button Style="{StaticResource SecondaryButton}" Content="150%" Padding="6,3" Margin="0,0,4,4" Click="EditorPreset150_Click" FontSize="11" ToolTip="Upscale 1.5x" />
+                                                <Button Style="{StaticResource SecondaryButton}" Content="200%" Padding="6,3" Margin="0,0,4,4" Click="EditorPreset200_Click" FontSize="11" ToolTip="Upscale 2x" />
+                                                <Button Style="{StaticResource SecondaryButton}" Content="720p" Padding="6,3" Margin="0,0,4,4" Click="EditorPreset720_Click" FontSize="11" ToolTip="Scale longest edge to 1280px (HD)" />
+                                                <Button Style="{StaticResource SecondaryButton}" Content="1080p" Padding="6,3" Margin="0,0,4,4" Click="EditorPreset1080_Click" FontSize="11" ToolTip="Scale longest edge to 1920px (Full HD)" />
+                                                <Button Style="{StaticResource SecondaryButton}" Content="2K" Padding="6,3" Margin="0,0,4,4" Click="EditorPreset2K_Click" FontSize="11" ToolTip="Scale longest edge to 2560px (2K QHD)" />
+                                                <Button Style="{StaticResource SecondaryButton}" Content="4K" Padding="6,3" Margin="0,0,4,4" Click="EditorPreset4K_Click" FontSize="11" ToolTip="Scale longest edge to 3840px (4K UHD)" />
+                                                <Button Style="{StaticResource SecondaryButton}" Content="4K+" Padding="6,3" Margin="0,0,4,4" Click="EditorPreset4KCinema_Click" FontSize="11" ToolTip="Scale longest edge to 4096px (4K Cinema)" />
+                                                <Button Style="{StaticResource SecondaryButton}" Content="8K" Padding="6,3" Margin="0,0,4,4" Click="EditorPreset8K_Click" FontSize="11" ToolTip="Scale longest edge to 7680px (8K UHD)" />
                                             </WrapPanel>
 
                                             <TextBlock x:Name="EditorResizeValidationText" Text="" Foreground="{DynamicResource DangerBrush}" FontSize="11" Margin="0,0,0,8" TextWrapping="Wrap" Visibility="Collapsed" />
 
-                                            <Button x:Name="EditorApplyResizeBtn" Style="{StaticResource PrimaryButton}" Content="Apply Resize" Padding="10,6" Click="EditorApplyResize_Click" FontSize="11.5" FontWeight="SemiBold" Margin="0,0,0,14" />
+                                            <Button x:Name="EditorApplyResizeBtn" Style="{StaticResource PrimaryButton}" Content="Apply Resize" Padding="10,6" Click="EditorApplyResize_Click" FontSize="11.5" FontWeight="SemiBold" Margin="0,0,0,12" />
+
+                                            <Separator Background="{DynamicResource BorderBrush}" Margin="0,0,0,12" />
+
+                                            <!-- ================= EXPORT SETTINGS ================= -->
+                                            <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="4" Padding="6,2" HorizontalAlignment="Left" Margin="0,0,0,8">
+                                                <TextBlock Text="EXPORT FORMAT" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" />
+                                            </Border>
+                                            <ComboBox x:Name="EditorExportFormatBox" SelectedIndex="0" FontSize="11.5" Margin="0,0,0,8">
+                                                <ComboBoxItem Content="Keep Original Format" Tag="original" />
+                                                <ComboBoxItem Content="PNG (Lossless)" Tag="png" />
+                                                <ComboBoxItem Content="JPEG (High Quality)" Tag="jpeg" />
+                                                <ComboBoxItem Content="WebP (Modern)" Tag="webp" />
+                                            </ComboBox>
+                                            <DockPanel Margin="0,0,0,2">
+                                                <TextBlock Text="Export Quality" Style="{StaticResource MutedText}" FontSize="10.5" />
+                                                <TextBlock x:Name="EditorExportQualityText" Text="95%" FontSize="10.5" FontWeight="SemiBold" DockPanel.Dock="Right" HorizontalAlignment="Right" Foreground="{DynamicResource AccentBrush}" />
+                                            </DockPanel>
+                                            <Slider x:Name="EditorExportQualitySlider" Minimum="50" Maximum="100" Value="95" Margin="0,0,0,12" ValueChanged="EditorExportQualitySlider_ValueChanged" />
 
                                             <!-- Workflow Hint Card -->
                                             <Border Background="{DynamicResource GlassCardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                                                    BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,4,0,0">
+                                                    BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,2,0,0">
                                                 <TextBlock Text="Edits stay non-destructive in memory until you click 'Save Image'. Original file is never overwritten."
                                                            Style="{StaticResource MutedText}" FontSize="10.5" TextWrapping="Wrap" LineHeight="15" />
                                             </Border>
@@ -2196,8 +2286,8 @@
                                         MouseUp="EditorViewportCanvas_MouseUp"
                                         MouseLeave="EditorViewportCanvas_MouseLeave">
 
-                                    <!-- Center Image Element -->
-                                    <Image x:Name="EditorPreviewImage" Stretch="None" RenderOptions.BitmapScalingMode="HighQuality" />
+                                    <!-- Center Image Element (Stretch=Fill fits scaled viewport bounds cleanly) -->
+                                    <Image x:Name="EditorPreviewImage" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality" />
 
                                     <!-- Exclusion Mask: 4 semi-transparent black overlays -->
                                     <Rectangle x:Name="CropMaskTop" Fill="#66000000" IsHitTestVisible="False" />
@@ -2227,27 +2317,27 @@
                                         </Grid>
                                     </Border>
 
-                                    <!-- 8 Resize Handles -->
-                                    <Border x:Name="HandleTopLeft" Width="10" Height="10" CornerRadius="2" Background="{DynamicResource AccentBrush}" BorderBrush="White" BorderThickness="1.5" Cursor="SizeNWSE" />
-                                    <Border x:Name="HandleTop" Width="10" Height="10" CornerRadius="2" Background="{DynamicResource AccentBrush}" BorderBrush="White" BorderThickness="1.5" Cursor="SizeNS" />
-                                    <Border x:Name="HandleTopRight" Width="10" Height="10" CornerRadius="2" Background="{DynamicResource AccentBrush}" BorderBrush="White" BorderThickness="1.5" Cursor="SizeNESW" />
-                                    <Border x:Name="HandleRight" Width="10" Height="10" CornerRadius="2" Background="{DynamicResource AccentBrush}" BorderBrush="White" BorderThickness="1.5" Cursor="SizeWE" />
-                                    <Border x:Name="HandleBottomRight" Width="10" Height="10" CornerRadius="2" Background="{DynamicResource AccentBrush}" BorderBrush="White" BorderThickness="1.5" Cursor="SizeNWSE" />
-                                    <Border x:Name="HandleBottom" Width="10" Height="10" CornerRadius="2" Background="{DynamicResource AccentBrush}" BorderBrush="White" BorderThickness="1.5" Cursor="SizeNS" />
-                                    <Border x:Name="HandleBottomLeft" Width="10" Height="10" CornerRadius="2" Background="{DynamicResource AccentBrush}" BorderBrush="White" BorderThickness="1.5" Cursor="SizeNESW" />
-                                    <Border x:Name="HandleLeft" Width="10" Height="10" CornerRadius="2" Background="{DynamicResource AccentBrush}" BorderBrush="White" BorderThickness="1.5" Cursor="SizeWE" />
+                                    <!-- 8 Resize Handles (12x12 for easy grabbing) -->
+                                    <Border x:Name="HandleTopLeft" Width="12" Height="12" CornerRadius="3" Background="{DynamicResource AccentBrush}" BorderBrush="White" BorderThickness="1.5" Cursor="SizeNWSE" />
+                                    <Border x:Name="HandleTop" Width="12" Height="12" CornerRadius="3" Background="{DynamicResource AccentBrush}" BorderBrush="White" BorderThickness="1.5" Cursor="SizeNS" />
+                                    <Border x:Name="HandleTopRight" Width="12" Height="12" CornerRadius="3" Background="{DynamicResource AccentBrush}" BorderBrush="White" BorderThickness="1.5" Cursor="SizeNESW" />
+                                    <Border x:Name="HandleRight" Width="12" Height="12" CornerRadius="3" Background="{DynamicResource AccentBrush}" BorderBrush="White" BorderThickness="1.5" Cursor="SizeWE" />
+                                    <Border x:Name="HandleBottomRight" Width="12" Height="12" CornerRadius="3" Background="{DynamicResource AccentBrush}" BorderBrush="White" BorderThickness="1.5" Cursor="SizeNWSE" />
+                                    <Border x:Name="HandleBottom" Width="12" Height="12" CornerRadius="3" Background="{DynamicResource AccentBrush}" BorderBrush="White" BorderThickness="1.5" Cursor="SizeNS" />
+                                    <Border x:Name="HandleBottomLeft" Width="12" Height="12" CornerRadius="3" Background="{DynamicResource AccentBrush}" BorderBrush="White" BorderThickness="1.5" Cursor="SizeNESW" />
+                                    <Border x:Name="HandleLeft" Width="12" Height="12" CornerRadius="3" Background="{DynamicResource AccentBrush}" BorderBrush="White" BorderThickness="1.5" Cursor="SizeWE" />
 
                                     <!-- Floating Dimensions Capsule -->
                                     <Border x:Name="CropDimensionsBadge" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1"
                                             CornerRadius="10" Padding="8,3" IsHitTestVisible="False">
-                                        <TextBlock x:Name="CropBadgeText" Text="1280 Ã— 720 px" Foreground="{DynamicResource AccentBrush}" FontSize="10.5" FontWeight="Bold" />
+                                        <TextBlock x:Name="CropBadgeText" Text="1280 &#x00D7; 720 px" Foreground="{DynamicResource AccentBrush}" FontSize="10.5" FontWeight="Bold" />
                                     </Border>
 
                                     <!-- Loading / Processing Overlay -->
                                     <Border x:Name="EditorProcessingOverlay" Background="#80FFFFFF" Visibility="Collapsed">
                                         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                                             <ProgressBar Width="120" Height="4" IsIndeterminate="True" Foreground="{DynamicResource AccentGradient}" Background="{DynamicResource SurfaceAltBrush}" Margin="0,0,0,10" />
-                                            <TextBlock x:Name="EditorProcessingText" Text="Processingâ€¦" Foreground="{DynamicResource TextBrush}" FontSize="12" HorizontalAlignment="Center" />
+                                            <TextBlock x:Name="EditorProcessingText" Text="Processing…" Foreground="{DynamicResource TextBrush}" FontSize="12" HorizontalAlignment="Center" />
                                         </StackPanel>
                                     </Border>
                                 </Canvas>
@@ -2910,25 +3000,27 @@
                                                         <Grid Margin="0,0,0,8">
                                                             <Grid.ColumnDefinitions>
                                                                 <ColumnDefinition Width="*" />
-                                                                <ColumnDefinition Width="12" />
+                                                                <ColumnDefinition Width="20" />
                                                                 <ColumnDefinition Width="*" />
                                                             </Grid.ColumnDefinitions>
                                                             <StackPanel Grid.Column="0">
                                                                 <TextBlock Text="Width (px)" Style="{StaticResource MutedText}" FontSize="10.5" Margin="0,0,0,3" />
                                                                 <TextBox x:Name="BatchResizeWidthBox" Text="1280" FontSize="11.5" Padding="6,4" />
                                                             </StackPanel>
-                                                            <TextBlock Grid.Column="1" Text="Ã—" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,6" FontSize="12" />
+                                                            <TextBlock Grid.Column="1" Text="&#x00D7;" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,6" FontSize="13" />
                                                             <StackPanel Grid.Column="2">
                                                                 <TextBlock Text="Height (px)" Style="{StaticResource MutedText}" FontSize="10.5" Margin="0,0,0,3" />
                                                                 <TextBox x:Name="BatchResizeHeightBox" Text="720" FontSize="11.5" Padding="6,4" />
                                                             </StackPanel>
                                                         </Grid>
                                                         <CheckBox x:Name="BatchResizeKeepAspectCheck" Content="Lock aspect ratio (scales height proportionally)" IsChecked="True" FontSize="11" Margin="0,0,0,8" />
-                                                        <TextBlock Text="Scale Presets (longest edge):" Style="{StaticResource MutedText}" FontSize="10.5" Margin="0,0,0,4" />
+                                                        <TextBlock Text="Resolution Presets:" Style="{StaticResource MutedText}" FontSize="10.5" Margin="0,0,0,4" />
                                                         <WrapPanel Margin="0,0,0,6">
-                                                            <Button Style="{StaticResource SecondaryButton}" Content="720px" Padding="6,3" Margin="0,0,4,4" Click="BatchResizePreset_Click" Tag="720" FontSize="10.5" />
-                                                            <Button Style="{StaticResource SecondaryButton}" Content="1080px" Padding="6,3" Margin="0,0,4,4" Click="BatchResizePreset_Click" Tag="1080" FontSize="10.5" />
-                                                            <Button Style="{StaticResource SecondaryButton}" Content="1440px" Padding="6,3" Margin="0,0,4,4" Click="BatchResizePreset_Click" Tag="1440" FontSize="10.5" />
+                                                            <Button Style="{StaticResource SecondaryButton}" Content="720p" Padding="6,3" Margin="0,0,4,4" Click="BatchResizePreset_Click" Tag="1280x720" FontSize="10.5" />
+                                                            <Button Style="{StaticResource SecondaryButton}" Content="1080p" Padding="6,3" Margin="0,0,4,4" Click="BatchResizePreset_Click" Tag="1920x1080" FontSize="10.5" />
+                                                            <Button Style="{StaticResource SecondaryButton}" Content="2K" Padding="6,3" Margin="0,0,4,4" Click="BatchResizePreset_Click" Tag="2560x1440" FontSize="10.5" />
+                                                            <Button Style="{StaticResource SecondaryButton}" Content="4K" Padding="6,3" Margin="0,0,4,4" Click="BatchResizePreset_Click" Tag="3840x2160" FontSize="10.5" />
+                                                            <Button Style="{StaticResource SecondaryButton}" Content="8K" Padding="6,3" Margin="0,0,4,4" Click="BatchResizePreset_Click" Tag="7680x4320" FontSize="10.5" />
                                                         </WrapPanel>
                                                     </StackPanel>
 

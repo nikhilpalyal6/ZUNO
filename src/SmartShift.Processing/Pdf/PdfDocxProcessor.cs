@@ -67,6 +67,8 @@ public sealed class PdfDocxProcessor : IFileProcessor
         }
 
         request.Options.Values.TryGetValue("pageRange", out var pageRange);
+        bool preferLocalWord = !request.Options.Values.TryGetValue("preferWord", out var pw)
+            || (!string.Equals(pw, "false", StringComparison.OrdinalIgnoreCase) && !string.Equals(pw, "0", StringComparison.OrdinalIgnoreCase));
 
         var originalHash = FileHasher.Sha256Hex(request.Input.Path);
         var inputLength = new FileInfo(request.Input.Path).Length;
@@ -89,7 +91,8 @@ public sealed class PdfDocxProcessor : IFileProcessor
             _allocator,
             pageRange,
             progress,
-            cancellationToken);
+            cancellationToken,
+            preferLocalWord);
 
         // Strict source immutability verification
         var afterHash = FileHasher.Sha256Hex(request.Input.Path);
